@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Hook global de retgas/security: revisa con Gitleaks lo que está en staging antes de cada commit.
+# Si encuentra un secreto, el commit no se crea y el secreto nunca llega a subirse.
+#
+# - Saltarlo una vez (solo si es un falso positivo ya revisado): SKIP_GITLEAKS=1 git commit ...
+# - Falsos positivos permanentes: .gitleaksignore (huella del hallazgo) o .gitleaks.toml en el repo.
+# - Después corre el pre-commit propio del repo (.git/hooks/pre-commit), si existe.
+set -u
+
+if [ "${SKIP_GITLEAKS:-0}" != "1" ]; then
+  if command -v gitleaks >/dev/null 2>&1; then
+    if ! gitleaks git --pre-commit --staged --redact --verbose --no-banner --log-level warn; then
+      cat >&2 <<'MSG'
+
+✋ Gitleaks encontró un posible secreto en los cambios de este commit. El commit NO se creó.
+   1. Saca el secreto del código y léelo de una variable de entorno o de un gestor de secretos.
+   2. Si ya se había subido antes, rótalo: estar en el historial ya lo expone.
+   3. Si es un falso positivo, agrega su huella a .gitleaksignore, o usa SKIP_GITLEAKS=1 una vez.
+MSG
+      exit 1
+    fi
+  else
+    echo "⚠️  gitleaks no está instalado: este commit no se revisó en busca de secretos (brew install gitleaks)." >&2
+  fi
+fi
+
+exec "$(dirname "$0")/chain" "$@"

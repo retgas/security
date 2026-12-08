@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Con core.hooksPath global, git deja de mirar .git/hooks de cada repo. Este script corre el
+# hook propio del repo con el mismo nombre, para no romper los hooks que ya existan.
+hook="$(basename "$0")"
+[ "$hook" = chain ] && hook="pre-commit"
+dir="$(git rev-parse --git-common-dir 2>/dev/null)/hooks"
+if [ -x "$dir/$hook" ]; then
+  exec "$dir/$hook" "$@"
+fi
+exit 0
